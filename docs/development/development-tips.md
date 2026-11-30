@@ -38,7 +38,7 @@ pnpm type-check
 pnpm test                        # 単体テスト（サイレントモード）
 TEST_VERBOSE=true pnpm test      # 単体テスト（詳細出力）
 pnpm test:e2e                   # E2Eテスト
-./scripts/test-mcp-debug.sh    # MCPデバッグテスト
+pnpm build:mcp && pnpm --filter @coeiro-operator/mcp-debug test --run  # MCP Debug の自動テスト
 ```
 
 ### プロジェクト構成
@@ -129,7 +129,7 @@ OperatorManager (統合管理クラス)
 #### デバッグテストの実行
 ```bash
 # MCPデバッグ機能の統合テスト
-./scripts/test-mcp-debug.sh
+pnpm build:mcp && pnpm --filter @coeiro-operator/mcp-debug test --run
 
 # COEIRO Operator統合テスト  
 ./test-coeiro-mcp-debug.sh
@@ -309,8 +309,8 @@ node dist/mcp-debug/test/echo-server.js --debug
 # 【自動化】Jest E2Eテスト
 npm run test:e2e
 
-# 【詳細確認】シェルベースのテスト
-./scripts/test-mcp-debug.sh
+# 【自動テスト】MCP Debug パッケージのテスト
+pnpm build:mcp && pnpm --filter @coeiro-operator/mcp-debug test --run
 
 # 3. mcp-debugでのテスト（推奨）
 # 詳細は docs/mcp-debug-guide.md, docs/mcp-debug/ 参照

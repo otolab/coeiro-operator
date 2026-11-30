@@ -125,7 +125,7 @@ operator-manager measure <characterId>
 
 具体的な設定方法については以下を参照してください：
 - **技術的な設定**: [configuration-guide.md](configuration-guide.md) の設定ファイル仕様
-- **音声ID更新**: [UPDATE_CHARACTER_SETTINGS.md](UPDATE_CHARACTER_SETTINGS.md)
+- **音声ID更新**: [UPDATE_CHARACTER_SETTINGS.md](../../prompts/UPDATE_CHARACTER_SETTINGS.md)
 
 ---
 **作成日**: 2025年8月5日  

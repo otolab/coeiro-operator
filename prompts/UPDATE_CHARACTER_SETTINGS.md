@@ -224,7 +224,7 @@ const DEFAULT_CHARACTERS: CharacterConfig[] = [
 - **[docs/user-guide/CHARACTERS.md](../docs/user-guide/CHARACTERS.md)** - 内蔵キャラクター詳細情報
 - **[../README.md](../README.md)** - インストール・基本使用方法ガイド
 - **[docs/user-guide/configuration-guide.md](../docs/user-guide/configuration-guide.md)** - 設定ファイル仕様詳細
-- **[packages/core/src/operator/character-info-service.ts](../packages/core/src/operator/character-info-service.ts)** - キャラクター設定実装
+- **[packages/core/src/operator/character/character-info-service.ts](../packages/core/src/operator/character/character-info-service.ts)** - キャラクター設定実装
 
 ---
 **作成日**: 2025年8月5日
