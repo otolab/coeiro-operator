@@ -169,8 +169,9 @@ export function registerOperatorReleaseTool(
         // 背景画像をクリア（オペレータの有無に関わらず実行）
         if (terminalBackground) {
           if (await terminalBackground.isEnabled()) {
-            await terminalBackground.clearBackground();
-            logger.info('背景画像クリア完了');
+            if (await terminalBackground.clearBackground()) {
+              logger.info('背景画像クリア完了');
+            }
           }
         }
 

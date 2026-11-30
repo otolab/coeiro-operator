@@ -306,11 +306,34 @@ describe('Operator Tools', () => {
         characterName: 'つくよみちゃん',
       });
       vi.mocked(mockTerminalBackground.isEnabled).mockResolvedValue(true);
+      vi.mocked(mockTerminalBackground.clearBackground).mockResolvedValue(true);
+      const infoLog = vi.spyOn(logger, 'info').mockImplementation(() => {});
 
       const tool = registeredTools.get('operator_release');
       await tool.handler({});
 
       expect(mockTerminalBackground.clearBackground).toHaveBeenCalled();
+      expect(infoLog).toHaveBeenCalledWith('背景画像クリア完了');
+    });
+
+    test('背景画像のクリアに失敗した場合は成功ログを出さないこと', async () => {
+      registerOperatorReleaseTool(mockServer, mockOperatorManager, mockTerminalBackground);
+
+      vi.mocked(mockOperatorManager.releaseOperator).mockResolvedValue({
+        wasAssigned: true,
+        characterId: 'tsukuyomi',
+        characterName: 'つくよみちゃん',
+      });
+      vi.mocked(mockTerminalBackground.isEnabled).mockResolvedValue(true);
+      vi.mocked(mockTerminalBackground.clearBackground).mockResolvedValue(false);
+      const infoLog = vi.spyOn(logger, 'info').mockImplementation(() => {});
+
+      const tool = registeredTools.get('operator_release');
+      const result = await tool.handler({});
+
+      expect(result.content[0].text).toContain('オペレータを解放しました');
+      expect(mockTerminalBackground.clearBackground).toHaveBeenCalled();
+      expect(infoLog).not.toHaveBeenCalledWith('背景画像クリア完了');
     });
   });
 
