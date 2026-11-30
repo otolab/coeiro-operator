@@ -188,5 +188,6 @@ node dist/mcp-debug/cli.js --timeout 5000 dist/mcp/server.js
 
 mcp-debugの詳細な仕様・アーキテクチャ・拡張方法については以下を参照：
 
-- **[src/mcp-debug/README.md](../src/mcp-debug/README.md)** - mcp-debug完全マニュアル
-- **[scripts/test-mcp-debug.sh](../scripts/test-mcp-debug.sh)** - テストスクリプト例
+- **[mcp-debug パッケージ README](../../packages/mcp-debug/README.md)** - 導入と基本的な使い方
+- **MCP Debug の自動テスト**: `pnpm build:mcp && pnpm build:mcp-debug && pnpm --filter @coeiro-operator/mcp-debug test --run`
+- **[テスト機能](./testing-features.md)** - CLIを使った手動テスト例

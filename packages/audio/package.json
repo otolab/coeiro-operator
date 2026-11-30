@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "tsc --build",
-    "test": "vitest --silent",
+    "test": "vitest --root ../.. --config vitest.config.ts --silent=true packages/audio/src",
     "test:watch": "vitest --watch",
     "type-check": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.js",
