@@ -176,103 +176,107 @@ export function registerWaitForTaskCompletionTool(
     'wait_for_task_completion',
     {
       description:
-        '個別の say タスクではなく共有音声キュー全体を待機します。remainingQueueLength が 0（既定値）の場合はキューが空で処理中でない状態まで待ちます。0 より大きい場合は待ち行列が指定数以下になると、処理中のタスクが残っていても返ることがあります。開始時点ですでに条件を満たし、処理中でもない場合は即時に返り、蓄積エラーを確認しません。実際に待機した場合、蓄積されたタスクエラーがあれば最初のエラーがツールエラーとして伝播します。timeout（既定30秒、1〜60秒）は警告結果として返り、内部の待機処理は取り消されません。タイムアウト後に再度呼ぶと待機処理が重なるため、queue_status で状態を確認してください。待機はキューを予約・ロックせず、別の呼び出し元がタスクを追加できます。待機完了は音声の正常再生を保証しません。',
+        '個別の say タスクではなく共有音声キューを待機します。remainingQueueLength が 0（既定値）なら処理中タスクも含めて idle まで、1 以上なら未着手の待ち行列数が指定数以下になるまで待ちます（処理中タスクは数えません）。条件に先に達した待機が未報告エラーを引き取り、複数あれば最初の1件がツールエラーになります。timeout（既定30秒、1〜60秒）は現在状態を含む警告結果、呼び出し元によるキャンセルはキャンセルエラーになります。timeout とキャンセルでは待機を中止し、未報告エラーは次の完了待ちに残します。待機中はキューを予約せず、条件判定前に追加されたタスクも残数に含みます。待機完了は音声の正常再生を保証しません。',
       inputSchema: {
         timeout: z
           .number()
           .min(1000)
           .max(60000)
           .optional()
-          .describe('待機時間の上限（ミリ秒、1,000〜60,000、既定値30,000）'),
+          .describe('待機時間の上限（ミリ秒、1,000〜60,000、既定値30,000。超過時は状態付き警告結果）'),
         remainingQueueLength: z
           .number()
           .min(0)
           .optional()
-          .describe('待機を解除するキュー残数（既定値0はキューが空になるまで待機）'),
+          .describe('待機を解除する未着手タスク数（既定値0は処理中も含むidle、1以上は処理中を数えない）'),
       },
     },
-    async (args): Promise<ToolResponse> => {
+    async (args, { mcpReq: { signal } }): Promise<ToolResponse> => {
       const { timeout = 30000, remainingQueueLength = 0 } = args || {};
 
+      if (signal.aborted) {
+        throw createCallerCancellationError(signal);
+      }
+
+      const startTime = Date.now();
+      const waitController = new AbortController();
+      let timedOut = false;
+      const abortForCaller = () => waitController.abort(signal.reason);
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        waitController.abort(new Error('Timeout'));
+      }, timeout);
+      signal.addEventListener('abort', abortForCaller, { once: true });
+
       try {
-        const startTime = Date.now();
-
-        // 初期状態を取得
-        const initialStatus = sayCoeiroink.getSpeechQueueStatus();
-
-        // 待機対象がない場合（remainingQueueLengthを考慮）
-        if (initialStatus.queueLength <= remainingQueueLength && !initialStatus.isProcessing) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: remainingQueueLength === 0
-                  ? '✅ 待機対象のタスクがありません（キューは空で、処理中のタスクもありません）'
-                  : `✅ キューは既に目標数（${remainingQueueLength}個）以下です（現在: ${initialStatus.queueLength}個）`,
-              },
-            ],
-          };
-        }
-
-        // タイムアウト付きで待機
-        const timeoutPromise = new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('Timeout')), timeout);
+        await sayCoeiroink.waitForQueueLength(remainingQueueLength, {
+          signal: waitController.signal,
         });
 
-        try {
-          // waitForQueueLength()を使用してイベントベースで待機
-          await Promise.race([
-            sayCoeiroink.waitForQueueLength(remainingQueueLength),
-            timeoutPromise
-          ]);
+        const waitedSeconds = ((Date.now() - startTime) / 1000).toFixed(1);
+        const finalStatus = sayCoeiroink.getSpeechQueueStatus();
 
-          const waitedSeconds = ((Date.now() - startTime) / 1000).toFixed(1);
-          const finalStatus = sayCoeiroink.getSpeechQueueStatus();
+        const completionMessage = remainingQueueLength === 0
+          ? '💡 すべての音声処理が完了しました。'
+          : `💡 未着手の待ち行列が目標数（${remainingQueueLength}個）以下になりました。`;
 
-          const completionMessage = remainingQueueLength === 0
-            ? '💡 すべての音声処理が完了しました。'
-            : `💡 キューが目標数（${remainingQueueLength}個）になりました。`;
+        return {
+          content: [
+            {
+              type: 'text',
+              text:
+                `✅ 待機完了\n\n` +
+                `待機時間: ${waitedSeconds}秒\n` +
+                `最終ステータス:\n` +
+                `  - キュー長: ${finalStatus.queueLength} 個\n` +
+                `  - 処理状態: ${finalStatus.isProcessing ? '処理中' : '待機中'}\n\n` +
+                completionMessage,
+            },
+          ],
+        };
+      } catch (error) {
+        if (signal.aborted) {
+          throw createCallerCancellationError(signal);
+        }
+
+        if (timedOut) {
+          const currentStatus = sayCoeiroink.getSpeechQueueStatus();
+          const timeoutMessage = remainingQueueLength === 0
+            ? '⚠️ タスクがまだ完了していません。'
+            : `⚠️ 未着手の待ち行列が目標数（${remainingQueueLength}個）まで減っていません。`;
 
           return {
             content: [
               {
                 type: 'text',
                 text:
-                  `✅ 待機完了\n\n` +
-                  `待機時間: ${waitedSeconds}秒\n` +
-                  `最終ステータス:\n` +
-                  `  - キュー長: ${finalStatus.queueLength} 個\n` +
-                  `  - 処理状態: ${finalStatus.isProcessing ? '処理中' : '待機中'}\n\n` +
-                  completionMessage,
+                  `⏱️ タイムアウト（${timeout / 1000}秒）しました\n\n` +
+                  `現在のステータス:\n` +
+                  `  - キュー長: ${currentStatus.queueLength} 個\n` +
+                  `  - 処理状態: ${currentStatus.isProcessing ? '処理中' : '待機中'}\n\n` +
+                  timeoutMessage,
               },
             ],
           };
-        } catch (error) {
-          if ((error as Error).message === 'Timeout') {
-            const currentStatus = sayCoeiroink.getSpeechQueueStatus();
-            const timeoutMessage = remainingQueueLength === 0
-              ? `⚠️ タスクがまだ完了していません。`
-              : `⚠️ キューが目標数（${remainingQueueLength}個）まで減っていません。`;
-
-            return {
-              content: [
-                {
-                  type: 'text',
-                  text:
-                    `⏱️ タイムアウト（${timeout / 1000}秒）しました\n\n` +
-                    `現在のステータス:\n` +
-                    `  - キュー長: ${currentStatus.queueLength} 個\n` +
-                    `  - 処理状態: ${currentStatus.isProcessing ? '処理中' : '待機中'}\n\n` +
-                    timeoutMessage,
-                },
-              ],
-            };
-          }
-          throw error;
         }
-      } catch (error) {
+
         throw new Error(`タスク待機エラー: ${(error as Error).message}`);
+      } finally {
+        clearTimeout(timeoutId);
+        signal.removeEventListener('abort', abortForCaller);
       }
     }
   );
+}
+
+function createCallerCancellationError(signal: AbortSignal): Error {
+  const reason = signal.reason;
+  const message = reason instanceof Error
+    ? reason.message
+    : reason === undefined
+      ? '呼び出し元によって待機がキャンセルされました'
+      : String(reason);
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
 }

@@ -274,14 +274,18 @@ export class SayCoeiroink {
 
   /**
    * キューが指定された長さになるまで待機（イベントベース）
-   * @param targetLength 待機解除するキュー長（デフォルト0 = 完全に空になるまで待機）
-   * エラーが発生した場合は最初のエラーを投げる
+   * @param targetLength 未着手タスクの待機解除数（0は処理中も含むidle、1以上は待ち行列数のみ）
+   * @param waitOptions.signal 待機を中止するシグナル
+   * 待機条件に達すると未報告タスクエラーの最初のものを投げます。中止時はエラーを消費しません。
    */
-  async waitForQueueLength(targetLength: number = 0): Promise<void> {
+  async waitForQueueLength(
+    targetLength: number = 0,
+    waitOptions: { signal?: AbortSignal } = {}
+  ): Promise<void> {
     if (!this.speechQueue) {
       throw new Error('SpeechQueue is not initialized. Call initialize() first.');
     }
-    const result = await this.speechQueue.waitForQueueLength(targetLength);
+    const result = await this.speechQueue.waitForQueueLength(targetLength, waitOptions);
 
     // エラーがある場合は最初のエラーを投げる
     if (result.errors.length > 0) {

@@ -208,6 +208,7 @@ describe('SayCoeiroink.waitForQueueLength のタスクエラー伝播', () => {
 
     await expect(waiting).rejects.toBe(taskError);
     await taskRejection;
+    expect(queue.listenerCount('queueChanged')).toBe(0);
     expect(sayCoeiroink.getSpeechQueueStatus()).toMatchObject({
       queueLength: 0,
       isProcessing: false,
@@ -234,5 +235,6 @@ describe('SayCoeiroink.waitForQueueLength のタスクエラー伝播', () => {
       isProcessing: false,
     });
     await expect(sayCoeiroink.waitForQueueLength(0)).rejects.toBe(taskError);
+    expect(queue.listenerCount('queueChanged')).toBe(0);
   });
 });
