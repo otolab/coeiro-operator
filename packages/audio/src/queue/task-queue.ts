@@ -12,6 +12,7 @@ import { logger } from '@coeiro-operator/common';
  */
 export interface TaskQueueEvents {
   taskCompleted: (taskId: number, queueLength: number) => void;
+  queueChanged: () => void;
   queueEmpty: () => void;
 }
 
@@ -57,6 +58,7 @@ export class TaskQueue<T extends BaseTask> extends EventEmitter {
     } as T;
 
     this.taskQueue.push(task);
+    this.emit('queueChanged');
 
     // 処理を別のタイミングで開始
     setTimeout(() => {
@@ -124,7 +126,7 @@ export class TaskQueue<T extends BaseTask> extends EventEmitter {
     }
 
     // 新しい処理を開始
-    this.currentProcessPromise = (async () => {
+    this.currentProcessPromise = Promise.resolve().then(async () => {
       // キューが空になるまで処理を続ける
       while (this.taskQueue.length > 0) {
         // 1つのタスクを処理
@@ -132,6 +134,7 @@ export class TaskQueue<T extends BaseTask> extends EventEmitter {
         if (!task) break;
 
         this.currentTask = task;
+        this.emit('queueChanged');
 
         try {
           // 中断されたタスクはスキップ
@@ -199,13 +202,15 @@ export class TaskQueue<T extends BaseTask> extends EventEmitter {
           }
         } finally {
           this.currentTask = null;
+          this.emit('queueChanged');
         }
       }
-    })();
+    });
 
     // 処理を待つ
     await this.currentProcessPromise;
     this.currentProcessPromise = null;
+    this.emit('queueChanged');
 
     // キューが空になったらイベントを発行
     if (this.taskQueue.length === 0) {
@@ -259,6 +264,7 @@ export class TaskQueue<T extends BaseTask> extends EventEmitter {
       }
 
       this.taskQueue = [];
+      this.emit('queueChanged');
 
       // 実行中のタスクがあれば中断を試みる
       if (this.currentTask) {
@@ -316,60 +322,100 @@ export class TaskQueue<T extends BaseTask> extends EventEmitter {
     if (this.taskQueue.length === 0 && !this.currentTask) {
       this.currentProcessPromise = null;
     }
+    this.emit('queueChanged');
 
     return { removedCount, aborted };
   }
 
   /**
    * キューが指定された長さになるまで待機（イベントベース）
-   * @param targetLength 待機解除するキュー長（デフォルト0 = 完全に空になるまで待機）
+   * @param targetLength 待機解除する未着手タスク数（0は処理中タスクも含めてidleまで待機）
+   * @param waitOptions.signal 待機を中止するシグナル
    * @returns エラーが発生した場合はエラーリストを含む結果を返す
    */
-  async waitForQueueLength(targetLength: number = 0): Promise<{ errors: Array<{taskId: number; error: Error}> }> {
+  async waitForQueueLength(
+    targetLength: number = 0,
+    waitOptions: { signal?: AbortSignal } = {}
+  ): Promise<{ errors: Array<{taskId: number; error: Error}> }> {
+    const { signal } = waitOptions;
     logger.debug(`[TaskQueue] waitForQueueLength開始, target: ${targetLength}, 現在のqueue長: ${this.taskQueue.length}`);
 
-    // 既に条件を満たしている場合は即座に解決
+    if (signal?.aborted) {
+      throw this.getAbortError(signal);
+    }
+
+    // 0は処理中も含むidle、1以上は未着手タスクの数だけを条件にする。
     const currentStatus = this.getStatus();
-    if (currentStatus.queueLength <= targetLength && !currentStatus.isProcessing) {
+    if (this.hasReachedQueueLength(currentStatus, targetLength)) {
       logger.debug(`[TaskQueue] 既に目標キュー長以下（queue: ${currentStatus.queueLength}, target: ${targetLength}）`);
-      const errors = [...this.errors];
-      this.errors = [];
-      return { errors };
+      return this.takeErrors();
     }
 
     // イベントベースで待機
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+
+      const cleanup = () => {
+        this.off('queueChanged', checkAndResolve);
+        signal?.removeEventListener('abort', rejectOnAbort);
+      };
+
+      const settleWithErrors = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(this.takeErrors());
+      };
+
+      const rejectOnAbort = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(signal ? this.getAbortError(signal) : new Error('Queue wait aborted'));
+      };
+
       const checkAndResolve = () => {
+        if (signal?.aborted) {
+          rejectOnAbort();
+          return;
+        }
+
         const status = this.getStatus();
         logger.debug(`[TaskQueue] キュー状態チェック: queue=${status.queueLength}, isProcessing=${status.isProcessing}, currentTask=${status.currentTaskId}, nextTask=${status.nextTaskId}, target=${targetLength}`);
 
-        // キューが目標長以下の場合
-        if (status.queueLength <= targetLength) {
-          // targetLength=0の場合: 完全に空で処理中でない
-          // targetLength>0の場合: キューが目標長で、処理中のタスクがキューにカウントされていないため即座に解除
-          const shouldResolve = (targetLength === 0 && !status.isProcessing) ||
-                                (targetLength > 0);
-
-          if (shouldResolve) {
-            logger.debug(`[TaskQueue] 目標キュー長に到達: queue=${status.queueLength}, target=${targetLength}`);
-            // イベントリスナーを削除
-            this.off('taskCompleted', checkAndResolve);
-            this.off('queueEmpty', checkAndResolve);
-
-            // エラーリストを返してクリア
-            const errors = [...this.errors];
-            this.errors = [];
-            resolve({ errors });
-          }
+        if (this.hasReachedQueueLength(status, targetLength)) {
+          logger.debug(`[TaskQueue] 目標キュー長に到達: queue=${status.queueLength}, target=${targetLength}`);
+          settleWithErrors();
         }
       };
 
-      // タスク完了とキュー空イベントの両方をリッスン
-      this.on('taskCompleted', checkAndResolve);
-      this.on('queueEmpty', checkAndResolve);
+      this.on('queueChanged', checkAndResolve);
+      signal?.addEventListener('abort', rejectOnAbort, { once: true });
 
-      // 即座にチェック（イベント発火前に条件を満たしている可能性）
+      // listener登録直前に状態が変わっている可能性も確認する。
       checkAndResolve();
     });
+  }
+
+  private hasReachedQueueLength(status: ReturnType<TaskQueue<T>['getStatus']>, targetLength: number): boolean {
+    return status.queueLength <= targetLength && (targetLength > 0 || !status.isProcessing);
+  }
+
+  private takeErrors(): { errors: Array<{taskId: number; error: Error}> } {
+    const errors = [...this.errors];
+    this.errors = [];
+    return { errors };
+  }
+
+  private getAbortError(signal: AbortSignal): Error {
+    if (signal.reason instanceof Error) {
+      return signal.reason;
+    }
+
+    const error = new Error(
+      signal.reason === undefined ? 'Queue wait aborted' : String(signal.reason)
+    );
+    error.name = 'AbortError';
+    return error;
   }
 }

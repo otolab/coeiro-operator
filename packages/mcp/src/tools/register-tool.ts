@@ -7,8 +7,14 @@ import {
 import { z, type ZodRawShape } from 'zod';
 
 type SchemaArgs<Shape extends ZodRawShape> = z.output<z.ZodObject<Shape>>;
+type ToolRequestContext = {
+  mcpReq: {
+    signal: AbortSignal;
+  };
+};
 type SchemaCallback<Shape extends ZodRawShape> = (
-  args: SchemaArgs<Shape>
+  args: SchemaArgs<Shape>,
+  context: ToolRequestContext
 ) => CallToolResult | Promise<CallToolResult>;
 
 /**
