@@ -32,7 +32,7 @@ COEIRO Operatorのキャラクター設定データの更新・メンテナン�
 
 ### 2. 内蔵キャラクター設定（character-info-service.ts）
 
-**ファイル**: `packages/core/src/operator/character-info-service.ts`
+**ファイル**: `packages/core/src/operator/character/character-info-service.ts`
 
 **目的**: システム内蔵のキャラクター基本設定（挨拶・性格など）
 
@@ -71,7 +71,7 @@ const DEFAULT_CHARACTERS: CharacterConfig[] = [
 
 1. **設定ファイル編集**：
    ```bash
-   $EDITOR packages/core/src/operator/character-info-service.ts
+   $EDITOR packages/core/src/operator/character/character-info-service.ts
    ```
 
 2. **設定確認**：
