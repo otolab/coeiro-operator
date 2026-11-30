@@ -3,9 +3,10 @@
  * tools/speech.tsのユニットテスト
  */
 
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { InMemoryTransport, McpServer, type JSONRPCMessage } from '@modelcontextprotocol/server';
 import type { SayCoeiroink } from '@coeiro-operator/audio';
+import { logger } from '@coeiro-operator/common';
 import type {
   OperatorManager,
   CharacterInfoService,
@@ -58,6 +59,10 @@ describe('Speech Tools', () => {
       isEnabled: vi.fn(),
       clearBackground: vi.fn(),
     } as any;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('registerSayTool', () => {
@@ -139,6 +144,66 @@ describe('Speech Tools', () => {
       expect(result.content[0].text).toContain('オペレータが割り当てられていません');
       expect(result.content[0].text).toContain('operator_assign');
       expect(result.content[0].text).toContain('tsukuyomi');
+    });
+
+    test('オペレータ未アサイン時に背景画像のクリア成功を記録すること', async () => {
+      registerSayTool(
+        mockServer,
+        mockSayCoeiroink,
+        mockOperatorManager,
+        mockCharacterInfoService,
+        mockTerminalBackground
+      );
+
+      vi.mocked(mockOperatorManager.showCurrentOperator).mockResolvedValue({
+        characterId: null,
+        characterName: null,
+        message: 'オペレータが割り当てられていません',
+      });
+      vi.mocked(mockOperatorManager.getAvailableOperators).mockResolvedValue({
+        available: ['tsukuyomi', 'alma'],
+        busy: [],
+      });
+      vi.mocked(mockTerminalBackground.isEnabled).mockResolvedValue(true);
+      vi.mocked(mockTerminalBackground.clearBackground).mockResolvedValue(true);
+      const infoLog = vi.spyOn(logger, 'info').mockImplementation(() => {});
+
+      const tool = registeredTools.get('say');
+      const result = await tool.handler({ speechText: 'テストメッセージ' });
+
+      expect(result.content[0].text).toContain('オペレータが割り当てられていません');
+      expect(mockTerminalBackground.clearBackground).toHaveBeenCalled();
+      expect(infoLog).toHaveBeenCalledWith('オペレータ未割り当てのため背景画像をクリア');
+    });
+
+    test('オペレータ未アサイン時に背景画像のクリア失敗を成功として記録しないこと', async () => {
+      registerSayTool(
+        mockServer,
+        mockSayCoeiroink,
+        mockOperatorManager,
+        mockCharacterInfoService,
+        mockTerminalBackground
+      );
+
+      vi.mocked(mockOperatorManager.showCurrentOperator).mockResolvedValue({
+        characterId: null,
+        characterName: null,
+        message: 'オペレータが割り当てられていません',
+      });
+      vi.mocked(mockOperatorManager.getAvailableOperators).mockResolvedValue({
+        available: ['tsukuyomi', 'alma'],
+        busy: [],
+      });
+      vi.mocked(mockTerminalBackground.isEnabled).mockResolvedValue(true);
+      vi.mocked(mockTerminalBackground.clearBackground).mockResolvedValue(false);
+      const infoLog = vi.spyOn(logger, 'info').mockImplementation(() => {});
+
+      const tool = registeredTools.get('say');
+      const result = await tool.handler({ speechText: 'テストメッセージ' });
+
+      expect(result.content[0].text).toContain('オペレータが割り当てられていません');
+      expect(mockTerminalBackground.clearBackground).toHaveBeenCalled();
+      expect(infoLog).not.toHaveBeenCalledWith('オペレータ未割り当てのため背景画像をクリア');
     });
 
     test('characterId指定時にオペレータなしで動作すること', async () => {

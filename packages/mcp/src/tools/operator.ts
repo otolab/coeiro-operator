@@ -79,19 +79,21 @@ export function registerOperatorAssignTool(
 
         // 背景画像を切り替え
         if (terminalBackground) {
-          logger.error('🔧 TerminalBackground instance exists');
+          logger.debug('🔧 TerminalBackground instance exists');
           const isEnabled = await terminalBackground.isEnabled();
-          logger.error('📊 Terminal background enabled check:', { isEnabled });
+          logger.debug('📊 Terminal background enabled check:', { isEnabled });
 
           if (isEnabled) {
-            logger.error('🔄 Switching background for character:', assignResult.characterId);
-            await terminalBackground.switchCharacter(assignResult.characterId);
-            logger.error('✅ 背景画像切り替え完了', { characterId: assignResult.characterId });
+            logger.debug('🔄 Switching background for character:', assignResult.characterId);
+            const switched = await terminalBackground.switchCharacter(assignResult.characterId);
+            if (switched) {
+              logger.info('✅ 背景画像切り替え完了', { characterId: assignResult.characterId });
+            }
           } else {
-            logger.error('⚠️ Terminal background is not enabled');
+            logger.debug('⚠️ Terminal background is not enabled');
           }
         } else {
-          logger.error('❌ TerminalBackground instance is null');
+          logger.debug('❌ TerminalBackground instance is null');
         }
 
         const character = await characterInfoService.getCharacterInfo(assignResult.characterId);
@@ -167,8 +169,9 @@ export function registerOperatorReleaseTool(
         // 背景画像をクリア（オペレータの有無に関わらず実行）
         if (terminalBackground) {
           if (await terminalBackground.isEnabled()) {
-            await terminalBackground.clearBackground();
-            logger.info('背景画像クリア完了');
+            if (await terminalBackground.clearBackground()) {
+              logger.info('背景画像クリア完了');
+            }
           }
         }
 

@@ -85,8 +85,9 @@ export function registerSayTool(
           // オペレータ未割り当て時に背景画像をクリア
           if (terminalBackground) {
             if (await terminalBackground.isEnabled()) {
-              await terminalBackground.clearBackground();
-              logger.info('オペレータ未割り当てのため背景画像をクリア');
+              if (await terminalBackground.clearBackground()) {
+                logger.info('オペレータ未割り当てのため背景画像をクリア');
+              }
             }
           }
 
