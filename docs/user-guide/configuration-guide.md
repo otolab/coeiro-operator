@@ -193,6 +193,8 @@ MCPツールの`say`でスタイルを一時的に指定可能：
 
 オペレータの立ち絵をiTerm2の背景に表示する機能です。
 
+> **注記**: v2.0.0 以降、旧設定形式（`backgroundImages`、`operatorImage`）はサポートされません。`imagePaths` 形式に移行してください。
+
 ### 必要環境
 - macOS + iTerm2
 - Python 3.12以上

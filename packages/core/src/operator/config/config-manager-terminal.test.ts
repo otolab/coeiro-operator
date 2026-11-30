@@ -2,7 +2,7 @@
  * ターミナル背景設定のテスト
  */
 
-import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, test, expect, beforeEach, afterEach } from 'vitest';
 import { ConfigManager } from './config-manager.js';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
@@ -17,13 +17,9 @@ describe('ConfigManager - Terminal Background Config', () => {
     tempDir = join(tmpdir(), `coeiro-test-${Date.now()}-${Math.random().toString(36).substring(7)}`);
     await mkdir(tempDir, { recursive: true });
     configManager = new ConfigManager(tempDir);
-
-    // コンソール警告をモック
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
     try {
       const fs = await import('fs');
       await fs.promises.rm(tempDir, { recursive: true, force: true });
@@ -102,159 +98,6 @@ describe('ConfigManager - Terminal Background Config', () => {
         opacity: 0.5,
         position: 'top-right',
         scale: 0.2,
-      });
-    });
-  });
-
-  describe('旧設定からの移行', () => {
-    test('backgroundImagesを新形式に移行する', async () => {
-      const testConfig = {
-        terminal: {
-          background: {
-            enabled: true,
-            backgroundImages: {
-              tsukuyomi: '/old/path/tsukuyomi.png',
-              angie: '/old/path/angie.png',
-            },
-          },
-        },
-      };
-
-      await writeFile(
-        join(tempDir, 'config.json'),
-        JSON.stringify(testConfig),
-        'utf8'
-      );
-
-      const config = await configManager.getTerminalBackgroundConfig();
-
-      expect(config.imagePaths).toEqual({
-        tsukuyomi: '/old/path/tsukuyomi.png',
-        angie: '/old/path/angie.png',
-      });
-
-      expect(console.warn).toHaveBeenCalledWith(
-        'config.terminal.background.backgroundImages は非推奨です。imagePaths を使用してください。'
-      );
-    });
-
-    test('operatorImage.display: "none" をenabled: falseに移行する', async () => {
-      const testConfig = {
-        terminal: {
-          background: {
-            enabled: true,
-            operatorImage: {
-              display: 'none',
-              opacity: 0.3,
-            },
-          },
-        },
-      };
-
-      await writeFile(
-        join(tempDir, 'config.json'),
-        JSON.stringify(testConfig),
-        'utf8'
-      );
-
-      const config = await configManager.getTerminalBackgroundConfig();
-
-      expect(config.enabled).toBe(false);
-
-      expect(console.warn).toHaveBeenCalledWith(
-        'config.terminal.background.operatorImage.display: "none" は非推奨です。enabled: false を使用してください。'
-      );
-    });
-
-    test('operatorImage.filePathを警告とともに処理する', async () => {
-      const testConfig = {
-        terminal: {
-          background: {
-            enabled: true,
-            operatorImage: {
-              display: 'file',
-              filePath: '/path/to/common.png',
-              opacity: 0.4,
-            },
-          },
-        },
-      };
-
-      await writeFile(
-        join(tempDir, 'config.json'),
-        JSON.stringify(testConfig),
-        'utf8'
-      );
-
-      const config = await configManager.getTerminalBackgroundConfig();
-
-      expect(config.display?.opacity).toBe(0.4);
-
-      expect(console.warn).toHaveBeenCalledWith(
-        'config.terminal.background.operatorImage.filePath は非推奨です。imagePaths でキャラクターごとに設定してください。'
-      );
-    });
-
-    test('新旧設定が混在する場合、新設定を優先する', async () => {
-      const testConfig = {
-        terminal: {
-          background: {
-            enabled: true,
-            // 旧設定
-            backgroundImages: {
-              tsukuyomi: '/old/tsukuyomi.png',
-              angie: '/old/angie.png',
-            },
-            // 新設定
-            imagePaths: {
-              tsukuyomi: '/new/tsukuyomi.png',  // 優先される
-              rilin: null,
-            },
-          },
-        },
-      };
-
-      await writeFile(
-        join(tempDir, 'config.json'),
-        JSON.stringify(testConfig),
-        'utf8'
-      );
-
-      const config = await configManager.getTerminalBackgroundConfig();
-
-      expect(config.imagePaths).toEqual({
-        tsukuyomi: '/new/tsukuyomi.png',  // 新設定が優先
-        angie: '/old/angie.png',           // 旧設定から移行
-        rilin: null,                       // 新設定
-      });
-    });
-
-    test('operatorImageのopacityとpositionをdisplayに移行する', async () => {
-      const testConfig = {
-        terminal: {
-          background: {
-            enabled: true,
-            operatorImage: {
-              display: 'api',
-              opacity: 0.7,
-              position: 'top-right',
-            },
-          },
-        },
-      };
-
-      await writeFile(
-        join(tempDir, 'config.json'),
-        JSON.stringify(testConfig),
-        'utf8'
-      );
-
-      const config = await configManager.getTerminalBackgroundConfig();
-
-      expect(config.display).toEqual({
-        opacity: 0.7,
-        position: 'top-right',
-        scale: 0.15,  // デフォルト値
       });
     });
   });
