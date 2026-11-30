@@ -218,6 +218,7 @@ describe('Operator Tools', () => {
       vi.mocked(mockOperatorManager.assignSpecificOperator).mockResolvedValue(mockAssignResult);
       vi.mocked(mockCharacterInfoService.getCharacterInfo).mockResolvedValue(mockCharacter);
       vi.mocked(mockTerminalBackground.isEnabled).mockResolvedValue(true);
+      vi.mocked(mockTerminalBackground.switchCharacter).mockResolvedValue(true);
       const errorLog = vi.spyOn(logger, 'error').mockImplementation(() => {});
       const debugLog = vi.spyOn(logger, 'debug').mockImplementation(() => {});
       const infoLog = vi.spyOn(logger, 'info').mockImplementation(() => {});
@@ -233,6 +234,16 @@ describe('Operator Tools', () => {
       });
       expect(debugLog).toHaveBeenCalledWith('🔄 Switching background for character:', 'tsukuyomi');
       expect(infoLog).toHaveBeenCalledWith('✅ 背景画像切り替え完了', { characterId: 'tsukuyomi' });
+
+      infoLog.mockClear();
+      vi.mocked(mockTerminalBackground.switchCharacter).mockResolvedValue(false);
+
+      const resultAfterBackgroundFailure = await tool.handler({ characterId: 'tsukuyomi' });
+
+      expect(resultAfterBackgroundFailure.content[0].text).toContain('つくよみちゃん');
+      expect(infoLog).not.toHaveBeenCalledWith('✅ 背景画像切り替え完了', {
+        characterId: 'tsukuyomi',
+      });
     });
   });
 

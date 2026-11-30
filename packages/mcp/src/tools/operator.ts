@@ -85,8 +85,10 @@ export function registerOperatorAssignTool(
 
           if (isEnabled) {
             logger.debug('🔄 Switching background for character:', assignResult.characterId);
-            await terminalBackground.switchCharacter(assignResult.characterId);
-            logger.info('✅ 背景画像切り替え完了', { characterId: assignResult.characterId });
+            const switched = await terminalBackground.switchCharacter(assignResult.characterId);
+            if (switched) {
+              logger.info('✅ 背景画像切り替え完了', { characterId: assignResult.characterId });
+            }
           } else {
             logger.debug('⚠️ Terminal background is not enabled');
           }

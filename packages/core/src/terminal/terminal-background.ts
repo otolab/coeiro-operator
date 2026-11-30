@@ -60,8 +60,9 @@ export class TerminalBackground {
 
   /**
    * キャラクター切り替え時の背景更新
+   * @returns 背景更新が成功または不要ならtrue、設定・クリアに失敗した場合はfalse
    */
-  async switchCharacter(characterId: string): Promise<void> {
+  async switchCharacter(characterId: string): Promise<boolean> {
     const config = await this.configManager.getTerminalBackgroundConfig();
 
     logger.info('🎨 背景画像切り替え処理を開始:', {
@@ -78,7 +79,7 @@ export class TerminalBackground {
         configEnabled: config.enabled,
         isITerm2: this.termBg.isITerm2()
       });
-      return;
+      return true;
     }
 
     this.currentCharacterId = characterId;
@@ -93,8 +94,7 @@ export class TerminalBackground {
         if (pathValue === null || pathValue === false) {
           // null/false = このキャラクターは画像なし
           logger.debug(`🚫 ${characterId} は画像無効設定`);
-          await this.clearBackground();
-          return;
+          return this.clearBackground();
         }
         // string = ファイルパス
         imagePath = pathValue;
@@ -119,10 +119,13 @@ export class TerminalBackground {
         });
       } else {
         // 画像が取得できない場合はクリア
-        await this.clearBackground();
+        return this.clearBackground();
       }
+
+      return true;
     } catch (error) {
       logger.error(`背景画像の設定に失敗しました: ${error}`);
+      return false;
     }
   }
 
@@ -230,17 +233,19 @@ export class TerminalBackground {
   /**
    * 背景をクリア
    */
-  async clearBackground(): Promise<void> {
+  async clearBackground(): Promise<boolean> {
     if (!this.termBg.isITerm2()) {
-      return;
+      return true;
     }
 
     try {
       await this.termBg.clearBackground(this.sessionId, this.projectName);
       this.currentCharacterId = null;
       logger.info(`背景画像をクリアしました${this.sessionId ? ` (Session: ${this.sessionId})` : this.projectName ? ` (Project: ${this.projectName})` : ''}`);
+      return true;
     } catch (error) {
       logger.error(`背景のクリアに失敗しました: ${error}`);
+      return false;
     }
   }
 

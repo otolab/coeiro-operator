@@ -45,7 +45,7 @@ describe('TerminalBackground logging', () => {
     const terminalBackground = new TerminalBackground(configManager as any, 'session-123');
 
     expect(await terminalBackground.isEnabled()).toBe(true);
-    await terminalBackground.switchCharacter('tsukuyomi');
+    expect(await terminalBackground.switchCharacter('tsukuyomi')).toBe(true);
 
     expect(mocks.logger.error).not.toHaveBeenCalled();
     expect(mocks.logger.debug).toHaveBeenCalledWith(
@@ -80,13 +80,39 @@ describe('TerminalBackground logging', () => {
     mocks.termBg.setBackground.mockRejectedValue(error);
     const terminalBackground = new TerminalBackground(configManager as any, 'session-123');
 
-    await terminalBackground.switchCharacter('tsukuyomi');
+    expect(await terminalBackground.switchCharacter('tsukuyomi')).toBe(false);
 
     expect(mocks.logger.error).toHaveBeenCalledWith(
       '❌ 背景画像の設定に失敗: Error: terminal unavailable'
     );
     expect(mocks.logger.error).toHaveBeenCalledWith(
       '背景画像の設定に失敗しました: Error: terminal unavailable'
+    );
+    expect(mocks.logger.info).not.toHaveBeenCalledWith(
+      expect.stringContaining('✅ 背景画像の設定に成功:')
+    );
+  });
+
+  test('背景画像のクリア失敗もERRORを記録し、失敗結果を返す', async () => {
+    const configManager = {
+      getTerminalBackgroundConfig: vi.fn().mockResolvedValue({
+        enabled: true,
+        imagePaths: { tsukuyomi: null },
+      }),
+    };
+    mocks.termBg.clearBackground.mockRejectedValue(new Error('terminal unavailable'));
+    const terminalBackground = new TerminalBackground(configManager as any, 'session-123');
+
+    expect(await terminalBackground.switchCharacter('tsukuyomi')).toBe(false);
+
+    expect(mocks.logger.error).toHaveBeenCalledWith(
+      '背景のクリアに失敗しました: Error: terminal unavailable'
+    );
+    expect(mocks.logger.info).not.toHaveBeenCalledWith(
+      expect.stringContaining('背景画像をクリアしました')
+    );
+    expect(mocks.logger.info).not.toHaveBeenCalledWith(
+      expect.stringContaining('✅ 背景画像の設定に成功:')
     );
   });
 });
