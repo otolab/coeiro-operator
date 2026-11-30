@@ -225,21 +225,21 @@ config.jsonに以下を追加：
   "terminal": {
     "background": {
       "enabled": true,
-      "backgroundImages": {
-        // キャラクターIDごとの背景画像パス（オプション）
+      "imagePaths": {
+        // キャラクターIDごとの画像パス（省略時はAPIから取得）
         "tsukuyomi": "/path/to/tsukuyomi-bg.png"
       },
-      "operatorImage": {
-        "display": "api",      // "api": COEIROINKから取得, "file": ファイル指定, "none": 非表示
-        "opacity": 0.3,        // 透明度（0.0-1.0）
-        "filePath": "/path/to/operator.png"  // display: "file"の場合のパス
+      "display": {
+        "opacity": 0.3,         // 透明度（0.0-1.0）
+        "position": "bottom-right", // 表示位置
+        "scale": 0.15           // 表示サイズ（0.0-1.0）
       }
     }
   }
 }
 ```
 
-注意：オペレータ画像は右下に15%のサイズで表示されます（現在固定値）。
+`imagePaths`でキャラクターごとの画像を指定できます。キーを省略するとAPIから取得し、`null`または`false`を指定すると画像を表示しません。表示位置・透明度・サイズは`display`で調整できます。
 
 ### 詳細設定ガイド
 
