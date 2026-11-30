@@ -71,15 +71,6 @@ export interface TerminalBackgroundConfig {
     position?: 'top-right' | 'bottom-right';  // 表示位置、デフォルト: 'bottom-right'
     scale?: number;        // 表示サイズ (0.0 - 1.0)、デフォルト: 0.15
   };
-
-  // 旧設定（後方互換性のため一時的に保持）
-  backgroundImages?: Record<string, string>;
-  operatorImage?: {
-    display: 'api' | 'file' | 'none';
-    position?: 'top-right' | 'bottom-right';
-    opacity?: number;
-    filePath?: string;
-  };
 }
 
 // 完全な設定の型定義
@@ -387,66 +378,11 @@ export class ConfigManager {
   }
 
   /**
-   * ターミナル背景設定を取得（旧設定の移行処理付き）
+   * ターミナル背景設定を取得
    */
   async getTerminalBackgroundConfig(): Promise<TerminalBackgroundConfig> {
     const config = await this.loadConfig();
-    const rawConfig = deepMerge(DEFAULT_CONFIG.terminal.background, config.terminal?.background);
-
-    // 旧設定から新設定への移行
-    return this.migrateBackgroundConfig(rawConfig);
-  }
-
-  /**
-   * 旧設定から新設定への移行
-   */
-  private migrateBackgroundConfig(oldConfig: any): TerminalBackgroundConfig {
-    const newConfig: TerminalBackgroundConfig = {
-      enabled: oldConfig.enabled || false,
-      imagePaths: oldConfig.imagePaths || {},
-      display: oldConfig.display || {
-        opacity: 0.3,
-        position: 'bottom-right',
-        scale: 0.15,
-      },
-    };
-
-    // backgroundImagesの移行
-    if (oldConfig.backgroundImages && Object.keys(oldConfig.backgroundImages).length > 0) {
-      console.warn('config.terminal.background.backgroundImages は非推奨です。imagePaths を使用してください。');
-      // 既存のimagePathsとマージ（imagePathsが優先）
-      newConfig.imagePaths = {
-        ...oldConfig.backgroundImages,
-        ...newConfig.imagePaths,
-      };
-    }
-
-    // operatorImageの移行
-    if (oldConfig.operatorImage) {
-      const { display, filePath, opacity, position } = oldConfig.operatorImage;
-
-      // display: 'none' の場合
-      if (display === 'none') {
-        console.warn('config.terminal.background.operatorImage.display: "none" は非推奨です。enabled: false を使用してください。');
-        newConfig.enabled = false;
-      }
-
-      // display: 'file' とfilePathの場合（全キャラクター共通として警告）
-      if (display === 'file' && filePath) {
-        console.warn('config.terminal.background.operatorImage.filePath は非推奨です。imagePaths でキャラクターごとに設定してください。');
-      }
-
-      // display設定の移行
-      if (opacity !== undefined || position !== undefined) {
-        newConfig.display = {
-          ...newConfig.display,
-          ...(opacity !== undefined && { opacity }),
-          ...(position !== undefined && { position }),
-        };
-      }
-    }
-
-    return newConfig;
+    return deepMerge(DEFAULT_CONFIG.terminal.background, config.terminal?.background);
   }
 
   /**
