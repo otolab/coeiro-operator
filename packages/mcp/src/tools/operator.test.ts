@@ -3,8 +3,9 @@
  * tools/operator.tsのユニットテスト
  */
 
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { McpServer } from '@modelcontextprotocol/server';
+import { logger } from '@coeiro-operator/common';
 import type { OperatorManager, CharacterInfoService, TerminalBackground, Character } from '@coeiro-operator/core';
 import type { SayCoeiroink } from '@coeiro-operator/audio';
 import {
@@ -60,6 +61,10 @@ describe('Operator Tools', () => {
       switchCharacter: vi.fn(),
       clearBackground: vi.fn(),
     } as any;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('registerOperatorAssignTool', () => {
@@ -213,11 +218,21 @@ describe('Operator Tools', () => {
       vi.mocked(mockOperatorManager.assignSpecificOperator).mockResolvedValue(mockAssignResult);
       vi.mocked(mockCharacterInfoService.getCharacterInfo).mockResolvedValue(mockCharacter);
       vi.mocked(mockTerminalBackground.isEnabled).mockResolvedValue(true);
+      const errorLog = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      const debugLog = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+      const infoLog = vi.spyOn(logger, 'info').mockImplementation(() => {});
 
       const tool = registeredTools.get('operator_assign');
       await tool.handler({ characterId: 'tsukuyomi' });
 
       expect(mockTerminalBackground.switchCharacter).toHaveBeenCalledWith('tsukuyomi');
+      expect(errorLog).not.toHaveBeenCalled();
+      expect(debugLog).toHaveBeenCalledWith('🔧 TerminalBackground instance exists');
+      expect(debugLog).toHaveBeenCalledWith('📊 Terminal background enabled check:', {
+        isEnabled: true,
+      });
+      expect(debugLog).toHaveBeenCalledWith('🔄 Switching background for character:', 'tsukuyomi');
+      expect(infoLog).toHaveBeenCalledWith('✅ 背景画像切り替え完了', { characterId: 'tsukuyomi' });
     });
   });
 

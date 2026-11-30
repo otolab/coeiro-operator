@@ -47,7 +47,7 @@ export class TerminalBackground {
     const config = await this.configManager.getTerminalBackgroundConfig();
     const isITerm = this.termBg.isITerm2();
 
-    logger.error('🔍 Terminal background check:', {
+    logger.debug('🔍 Terminal background check:', {
       configEnabled: config.enabled,
       isITerm2: isITerm,
       TERM_PROGRAM: process.env.TERM_PROGRAM,
@@ -64,7 +64,7 @@ export class TerminalBackground {
   async switchCharacter(characterId: string): Promise<void> {
     const config = await this.configManager.getTerminalBackgroundConfig();
 
-    logger.error('🎨 背景画像切り替え処理を開始:', {
+    logger.info('🎨 背景画像切り替え処理を開始:', {
       characterId,
       sessionId: this.sessionId,
       configEnabled: config.enabled,
@@ -73,7 +73,7 @@ export class TerminalBackground {
 
     // 1. 機能が無効ならスキップ
     if (!config.enabled || !this.termBg.isITerm2()) {
-      logger.error('⏭️ 背景画像設定をスキップ:', {
+      logger.debug('⏭️ 背景画像設定をスキップ:', {
         reason: !config.enabled ? '設定が無効' : 'iTerm2ではない',
         configEnabled: config.enabled,
         isITerm2: this.termBg.isITerm2()
@@ -92,26 +92,26 @@ export class TerminalBackground {
         const pathValue = config.imagePaths[characterId];
         if (pathValue === null || pathValue === false) {
           // null/false = このキャラクターは画像なし
-          logger.error(`🚫 ${characterId} は画像無効設定`);
+          logger.debug(`🚫 ${characterId} は画像無効設定`);
           await this.clearBackground();
           return;
         }
         // string = ファイルパス
         imagePath = pathValue;
-        logger.error(`📷 キャラクター専用画像を使用: ${characterId}`);
+        logger.debug(`📷 キャラクター専用画像を使用: ${characterId}`);
       } else {
         // 設定がない場合はAPIから取得
-        logger.error('🌐 APIからオペレータ画像を取得中...');
+        logger.debug('🌐 APIからオペレータ画像を取得中...');
         imagePath = await this.fetchOperatorImageFromAPI(characterId);
         if (!imagePath) {
-          logger.error('⚠️ APIからオペレータ画像を取得できませんでした');
+          logger.debug('⚠️ APIからオペレータ画像を取得できませんでした');
         }
       }
 
       // 3. 画像を設定（パスがある場合のみ）
       if (imagePath) {
         const display = config.display || {};
-        logger.error(`🖼️ 背景画像を設定中: ${imagePath}`);
+        logger.debug(`🖼️ 背景画像を設定中: ${imagePath}`);
         await this.setBackgroundImage(imagePath, {
           opacity: display.opacity || 0.3,
           position: display.position || 'bottom-right',
@@ -143,7 +143,7 @@ export class TerminalBackground {
 
       const { opacity = 0.3, position = 'bottom-right', scale = 0.15 } = options || {};
 
-      logger.error('🔄 背景画像設定を試行中:', {
+      logger.debug('🔄 背景画像設定を試行中:', {
         imagePath: absolutePath,
         sessionId: this.sessionId,
         opacity,
@@ -161,7 +161,9 @@ export class TerminalBackground {
         projectName: this.projectName,
       });
 
-      logger.error(`✅ 背景画像の設定に成功: ${absolutePath}${this.sessionId ? ` (Session: ${this.sessionId})` : ''}`);
+      logger.info(
+        `✅ 背景画像の設定に成功: ${absolutePath}${this.sessionId ? ` (Session: ${this.sessionId})` : ''}`
+      );
     } catch (error) {
       logger.error(`❌ 背景画像の設定に失敗: ${error}`);
       logger.error('失敗の詳細:', {
