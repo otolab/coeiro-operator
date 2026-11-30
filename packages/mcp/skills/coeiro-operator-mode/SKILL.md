@@ -28,4 +28,4 @@ description: COEIRO Operatorを作業中の音声通知役として使うとき�
 2. `wait_for_task_completion` を `{"remainingQueueLength": 0}` で呼び、音声キューの処理を待ちます。
 3. 待機が完了したら `operator_release` で割り当てを解放します。解放時に設定済みの `farewell` が自動で発話されることはありません。
 
-待機がタスクエラーになった場合は発話成功と扱いません。timeout の場合は警告結果を確認し、処理中なら `queue_status` で idle を確かめてから解放します。キューが idle でも音声の正常再生までは保証されません。
+待機がタスクエラーになった場合は発話成功と扱わず、失敗を利用者に伝えてから `operator_release` で割り当てを解放します。timeout は完了扱いしません。`queue_status` で idle になるまで状態を確認し、idle になったら `wait_for_task_completion` を再度呼んで timeout で残った未報告エラーを回収します。再試行がタスクエラーなら失敗を伝えて解放し、正常完了ならそのまま解放します。再び timeout した場合は同じ手順を繰り返します。キューが idle でも音声の正常再生までは保証されません。
